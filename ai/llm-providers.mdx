@@ -1,0 +1,93 @@
+---
+title: "Supported LLM providers for dNPC™"
+description: "Ebee Conquest's dNPC™ system supports 20+ LLM providers including OpenAI, Anthropic, Ollama, DeepSeek, and cloud platforms for AI-driven nations."
+---
+
+Ebee Conquest is designed to run dNPC™ agents against whichever LLM backend you have access to. The provider list spans major cloud APIs, API aggregators, local runtimes, and a growing set of regional and specialist providers. If you have an API key or a local Ollama install, you can get personality-driven NPC nations without changing any game settings.
+
+## Provider tiers
+
+The dNPC™ system follows a three-tier strategy that matches the provider you have available to the quality of NPC behaviour you can expect.
+
+**Online mode** connects to premium cloud APIs. This tier delivers the highest reasoning quality and the most personality-consistent NPC behaviour. It requires a valid API key and an active internet connection.
+
+**Local mode** routes requests to an Ollama instance running on your own hardware. There is no API cost and no internet requirement. Output quality depends on the model you pull — larger quantised models generally produce more coherent diplomatic responses.
+
+**Offline mode** bypasses all LLM providers and falls back to rule-based heuristics. NPC decisions are deterministic and have zero latency. See [AI fallback modes](/ai/fallback-modes) for a full breakdown.
+
+## Supported providers
+
+<AccordionGroup>
+  <Accordion title="Recommended">
+    - Graph-based (recommended by the Ebee Conquest team)
+  </Accordion>
+
+  <Accordion title="Major cloud providers">
+    - OpenAI
+    - Azure OpenAI
+    - Anthropic Claude
+    - AWS Claude (Amazon Bedrock)
+    - Google Gemini
+    - xAI
+    - Groq
+    - Mistral
+    - DeepSeek
+    - Qwen
+  </Accordion>
+
+  <Accordion title="API aggregators">
+    - AIHubMix
+    - OpenRouter
+    - 302.AI
+  </Accordion>
+
+  <Accordion title="Local and self-hosted">
+    - Ollama
+    - vLLM
+    - SGLang
+  </Accordion>
+
+  <Accordion title="Other providers">
+    - Together.ai
+    - Fireworks.ai
+    - Novita
+    - Cloudflare Workers AI
+    - Volcano Engine
+    - SiliconFlow
+    - Stepfun
+    - Baichuan
+    - Minimax
+    - Moonshot AI
+    - ModelScope
+    - Player2
+    - Tencent Cloud
+    - Sparks
+    - Zhipu
+  </Accordion>
+</AccordionGroup>
+
+## Quick setup
+
+### OpenAI
+
+```bash
+# Set your API key as an environment variable
+export OPENAI_API_KEY=sk-...
+```
+
+### Ollama (local mode)
+
+```bash
+# Install Ollama from https://ollama.ai
+ollama pull llama3.2
+# Then start Ebee Conquest — it will auto-detect Ollama
+python main.py
+```
+
+<Note>
+  Provider integration is still in progress. All providers listed in the README are marked with `[ ]`, meaning none are fully wired yet. Check the repository for the current status of each provider before building a workflow that depends on a specific one.
+</Note>
+
+<Warning>
+  A valid API key or a running local Ollama instance is required for dNPC™ agents. Without either, the game automatically falls back to offline mode and NPC behaviour becomes rule-based and deterministic.
+</Warning>

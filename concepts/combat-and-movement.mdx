@@ -1,0 +1,112 @@
+---
+title: "Combat and unit movement mechanics"
+description: "How units move across the province graph using A* pathfinding, and how combat resolves when attackers enter defended enemy provinces."
+---
+
+Movement and combat in Ebee Conquest are tightly coupled: units travel along the province adjacency graph one hop at a time, and combat triggers automatically the moment a moving unit steps into a province held by an enemy with troops. There are no separate attack orders — aggression is a consequence of movement.
+
+## Movement
+
+### Province adjacency graph
+
+The engine represents the map as an undirected graph where each node is a province and each edge connects two provinces that share a physical border. This graph is built at load time by `buildprovinceadjacencygraph` in `engine/movement.py`, which uses a spatial grid to find candidate pairs and then verifies a real shared border segment exists before adding an edge.
+
+### One hop per turn
+
+Units advance **one province per turn** along their planned path. The movement processor (`processmovementorders`) always breaks after the first hop regardless of remaining movement budget. This is enforced at `engine/movement.py:281`:
+
+```python
+# Move at most one hop per turn so units cannot skip provinces.
+break
+```
+
+A unit moving three provinces away takes at least three turns to arrive.
+
+### A* pathfinding
+
+When you set a movement destination, the engine calls `findprovincepath` to compute the optimal route:
+
+```python
+findprovincepath(startprovinceid, goalprovinceid, provincemap, provincegraph)
+# returns: ["Malaya_01", "Malaya_02", "Malaya_05"]
+# returns: [] if no path exists or either province is not in the map
+```
+
+The heuristic weights each edge by the Euclidean distance between province centers multiplied by the destination province's terrain move cost. This means the pathfinder naturally routes around expensive terrain when a cheaper path of similar length exists.
+
+### Terrain move costs
+
+| Terrain | Move cost multiplier |
+|---|---|
+| `plains` | 1.0 |
+| `urban` | 1.1 |
+| `forest` | 1.25 |
+| `desert` | 1.2 |
+| `hills` | 1.35 |
+| `swamp` | 1.5 |
+| `mountains` | 1.8 |
+
+The multiplier scales the effective distance of a step in the A* cost calculation. Moving into a mountain province costs 1.8× more than moving into a plains province of equal geometric distance, so pathfinding routes through plains when the detour is not too long.
+
+## Combat resolution
+
+Combat triggers when a moving unit attempts to enter a province where all of the following are true:
+
+1. The province is controlled by a different country (`nextcountry != movingcountry`)
+2. The province has troops (`nextprovince["troops"] > 0`)
+
+Resolution is deterministic — no dice rolls. The outcome depends entirely on attacker count vs. defender count:
+
+| Condition | Outcome |
+|---|---|
+| `attackers <= defenders` | Attackers are eliminated. Defenders lose troops equal to the attacker count. Province does not change hands. |
+| `attackers > defenders` | Defenders are eliminated. Attackers lose troops equal to the defender count. Province control transfers to the attacker. |
+
+After resolution, the `COMBATRESOLVED` event fires with a payload containing the province ID and before/after troop counts for both sides:
+
+```python
+{
+    "provinceId": "Malaya_03",
+    "attackersBefore": 500,
+    "defendersBefore": 300,
+    "attackersAfter": 200,
+    "defendersAfter": 0,
+}
+```
+
+When a province changes hands, the `PROVINCECONTROLCHANGED` event also fires, carrying the previous and new controller names.
+
+## Frontline system
+
+The frontline system lets you mass-deploy troops along your entire border with a single action rather than issuing individual movement orders to each province.
+
+### How it works
+
+When you enter frontline placement mode and click a border edge, the engine:
+
+1. Identifies your anchor province (the province on your side of the clicked border)
+2. Floods outward from the anchor to collect all your border provinces facing the same enemy — this set is the **frontline**
+3. Distributes your selected troops evenly across all frontline provinces using `buildfrontlinetransferplan`
+
+Troops are allocated with integer division: `base = total // province_count`, with any remainder distributed one unit at a time to the first provinces in the sorted list.
+
+### Disconnected border bridging
+
+Your border may consist of multiple disconnected segments — for example, if you hold a coastal state and an inland state that do not share a land corridor. The engine uses **Kruskal's algorithm** conceptually to connect these border segments visually, ensuring the frontline highlight appears as a continuous line rather than isolated fragments.
+
+### Frontline transfer plan
+
+The transfer plan is a list of individual moves, each describing a source province, a target province, and an amount:
+
+```python
+[
+    {"sourceprovinceid": "Malaya_04", "targetprovinceid": "Malaya_01", "amount": 200},
+    {"sourceprovinceid": "Malaya_04", "targetprovinceid": "Malaya_02", "amount": 200},
+]
+```
+
+The plan is executed immediately when you confirm the frontline action — it is not queued as end-of-turn movement orders.
+
+<Note>
+Standard movement orders are committed at end-of-turn, not in real time. Troops do not begin moving when you set a destination; they advance one hop when you click End Turn. Plan your routes accordingly — a unit ordered to cross three provinces will not arrive until turn three.
+</Note>

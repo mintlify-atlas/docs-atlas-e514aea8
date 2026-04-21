@@ -1,0 +1,69 @@
+---
+title: "SVG map loading and polygon conversion"
+description: "How the Ebee Engine parses SVG path data into sampled polygon point lists and bounding rectangles used for map rendering, hit-testing, and adjacency detection."
+---
+
+The Ebee Engine uses SVG as its map format because SVG is geographic-friendly, infinitely scalable, and easy to edit in tools like Inkscape. At runtime, `core.py` reads each `<path>` element, converts its `d` attribute into sampled polygon point lists, and wraps everything in a shape dict that the rest of the engine uses for rendering, hit-testing, and adjacency detection.
+
+## Map files
+
+The engine expects two SVG files at startup:
+
+- **`states.svg`** — top-level geographic regions (e.g. "Malaya"). Each `<path>` element's `id` attribute must match the state name used in `countries.json`.
+- **`provinces.svg`** — sub-divisions of each state (e.g. "Malaya_01", "Malaya_02"). Province IDs follow the pattern `{StateID}_{number}`.
+
+The engine derives a province's parent state by splitting on the last underscore in its ID.
+
+## Loading pipeline
+
+<Steps>
+  <Step title="Parse SVG XML">
+    The SVG file is opened with Python's `xml.etree.ElementTree`. The parser looks for a `<svg id="map">` wrapper first; if absent it searches the entire document for `<path>` elements.
+  </Step>
+  <Step title="Extract id and d attributes">
+    For each `<path>`, the `id` attribute becomes the shape ID (e.g. `"Malaya"`) and the `d` attribute contains the raw SVG path data.
+  </Step>
+  <Step title="Convert path data to polygon point lists">
+    The `d` string is passed to `svgelements.Path`, which parses it into typed segment objects. `convertpathtopolygons()` then iterates each sub-path and samples points along every segment using `getsegmentsamplecount()`.
+  </Step>
+  <Step title="Compute bounding rectangles">
+    After sampling, the min/max x and y coordinates across all sampled points are used to construct a `pygame.Rect` for the individual polygon and for the overall shape.
+  </Step>
+  <Step title="Store as shape dict">
+    Each successfully parsed path produces a shape dict containing `id`, `polygons`, and `rectangle`. The full list is returned by `loadsvgshapes()`.
+  </Step>
+</Steps>
+
+## Shape dict format
+
+```python
+{
+  "id": "Malaya",
+  "polygons": [{"points": [(1,2), (3,4), (5,6)], "rectangle": pygame.Rect(...)}],
+  "rectangle": pygame.Rect(...)
+}
+```
+
+`polygons` is a list because a single SVG path can contain multiple disconnected sub-paths (e.g. an island group). Each entry in the list has its own `points` list and `rectangle`.
+
+## Curve sampling
+
+`getsegmentsamplecount()` decides how many sample points to generate per path segment:
+
+- `Move` segments always produce exactly **1** sample.
+- For all other segment types, the approximate chord length is divided by `curvesamplestep` (1.5 px) and clamped to `maxsegmentsteps` (32).
+- Curve types — `Arc`, `CubicBezier`, and `QuadraticBezier` — have their sample count doubled and clamped to a separate max of 48 effective steps, so curves stay smooth without unbounded growth.
+
+## loadsvgshapes() usage
+
+```python
+from engine.core import loadsvgshapes
+
+shapes = loadsvgshapes("states.svg", onprogress=None)
+```
+
+`loadsvgshapes` checks the ESO cache first. On a cache miss it parses the SVG, stores the result to cache, and returns the shape list.
+
+<Note>
+The `onprogress` callback accepts `(completed_count, total_count)`. Return `False` from the callback to cancel loading early; `loadsvgshapes` will then return an empty list.
+</Note>

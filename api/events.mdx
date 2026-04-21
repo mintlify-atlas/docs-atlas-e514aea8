@@ -1,0 +1,157 @@
+---
+title: "Events API: EngineEventType and EventBus"
+description: "Reference for all EngineEventType values, EventBus subscription and emission, and payload schemas for WARDECLARED, NEXTTURN, COMBATRESOLVED, and other events."
+---
+
+The Ebee Engine uses a publish/subscribe event bus to decouple game systems. Any code can subscribe to typed events and react without tight coupling to the game loop. Events are defined in `engine/events.py` and exposed through `EbeeEngine` in `engine/api.py`.
+
+## EngineEventType
+
+All built-in event names are defined as a `str` enum so they work as both enum values and plain strings.
+
+| Event | Value | Description |
+|---|---|---|
+| `WORLDLOADED` | `"worldloaded"` | Map, provinces, and adjacency graph fully loaded |
+| `COUNTRYCANDIDATESELECTED` | `"countrycandidateselected"` | Player hovers a country during selection phase |
+| `PLAYERCOUNTRYSELECTED` | `"playercountryselected"` | Player confirms country choice |
+| `STATESELECTED` | `"stateselected"` | Player clicks a state |
+| `PROVINCESELECTED` | `"provinceselected"` | Player clicks a province |
+| `MOVEORDERCREATED` | `"moveordercreated"` | A movement order is issued |
+| `MOVEORDERFINISHED` | `"moveorderfinished"` | Movement order reaches destination or troops depleted |
+| `COMBATRESOLVED` | `"combatresolved"` | Combat occurs when a unit enters a defended province |
+| `PROVINCECONTROLCHANGED` | `"provincecontrolchanged"` | A province changes military controller |
+| `NEXTTURN` | `"nextturn"` | End-of-turn processing complete |
+| `WARDECLARED` | `"wardeclared"` | A country declares war on another |
+| `TROOPSRECRUITED` | `"troopsrecruited"` | Troops are recruited at a province |
+
+## Subscribing to events
+
+Use `EbeeEngine.on()` or the `EventBus` directly:
+
+```python
+from engine.api import EbeeEngine
+from engine.events import EngineEventType
+
+engine = EbeeEngine()
+
+# String literal
+engine.on("wardeclared", lambda p: print(p))
+
+# Enum value — identical result
+engine.on(EngineEventType.WARDECLARED, lambda p: print(p))
+
+# Typed convenience helper
+engine.onWarDeclaration(lambda p: print(p))
+```
+
+To unsubscribe, keep a reference to the callback:
+
+```python
+def handle_war(payload):
+    print(payload["attacker"], "→", payload["defender"])
+
+engine.on("wardeclared", handle_war)
+# ...later...
+engine.off("wardeclared", handle_war)
+```
+
+## Event payloads
+
+### WORLDLOADED
+
+```python
+{
+    "stateCount": 26,
+    "provinceCount": 412,
+    "edgeCount": 1048
+}
+```
+
+### WARDECLARED
+
+```python
+{
+    "attacker": "Malaysia",
+    "defender": "Thailand",
+    "turn": 5
+}
+```
+
+### NEXTTURN
+
+```python
+{
+    "turn": 6,
+    "playerCountry": "Malaysia",
+    "playerGold": 1450,
+    "playerPopulation": 2800
+}
+```
+
+### COMBATRESOLVED
+
+```python
+{
+    "provinceId": "Malaya_03",
+    "attackersBefore": 300,
+    "defendersBefore": 200,
+    "attackersAfter": 100,
+    "defendersAfter": 0
+}
+```
+
+### PROVINCECONTROLCHANGED
+
+```python
+{
+    "provinceId": "Malaya_03",
+    "previousController": "Thailand",
+    "newController": "Malaysia"
+}
+```
+
+### MOVEORDERFINISHED
+
+```python
+{
+    "path": ["Malaya_01", "Malaya_02", "Malaya_03"],
+    "finalProvinceId": "Malaya_03",
+    "remainingTroops": 100,
+    "reason": "arrived"   # or "donno" when troops exhausted
+}
+```
+
+### TROOPSRECRUITED
+
+```python
+{
+    "country": "Malaysia",
+    "provinceId": "Malaya_01",
+    "amount": 100,
+    "turn": 3
+}
+```
+
+## EventBus direct usage
+
+For advanced use cases outside `EbeeEngine`, you can use `EventBus` directly:
+
+```python
+from engine.events import EventBus, EngineEventType
+
+bus = EventBus()
+
+bus.subscribe(EngineEventType.NEXTTURN, lambda p: print(f"Turn {p['turn']}"))
+bus.emit(EngineEventType.NEXTTURN, {"turn": 7, "playerCountry": "Malaysia", "playerGold": 1500, "playerPopulation": 2900})
+```
+
+Pass the bus into `EbeeEngine` if you want a shared instance:
+
+```python
+engine = EbeeEngine()
+engine.eventbus  # the EventBus instance used internally
+```
+
+<Note>
+Custom event names (strings not in `EngineEventType`) work fine — `EventBus` accepts any string key. This is used by the news system, which listens on `"newspopup"` and `"countrycollapsed"`.
+</Note>

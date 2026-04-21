@@ -1,0 +1,107 @@
+{
+  "projectType": "general",
+  "projectName": "Ebee Conquest",
+  "projectDescription": "A turn-based sandbox grand strategy war simulator powered by the custom Ebee Engine, featuring LLM-driven NPC nations (dNPC™), procedural events, A* pathfinding, and multi-provider AI integration.",
+  "theme": "palm",
+  "primaryColor": "#fc0404",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Game Concepts",
+            "pages": [
+              "concepts/map-and-provinces",
+              "concepts/turn-system",
+              "concepts/economy",
+              "concepts/combat-and-movement"
+            ]
+          },
+          {
+            "group": "AI & dNPC System",
+            "pages": [
+              "ai/dnpc-overview",
+              "ai/llm-providers",
+              "ai/fallback-modes"
+            ]
+          },
+          {
+            "group": "Ebee Engine",
+            "pages": [
+              "engine/overview",
+              "engine/svg-loading",
+              "engine/eso-optimization",
+              "engine/event-system"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Engine API",
+        "groups": [
+          {
+            "group": "Core API",
+            "pages": [
+              "api/ebee-engine-class",
+              "api/map-and-geometry",
+              "api/movement-and-pathfinding"
+            ]
+          },
+          {
+            "group": "Game Systems",
+            "pages": [
+              "api/economy",
+              "api/events",
+              "api/camera"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "dNPC™ system: LLM-driven NPC nations with personality-driven diplomacy and hybrid AI validation",
+    "Ebee Engine: Custom Python map engine converting SVG data into interactive strategic renders",
+    "A* pathfinding with terrain cost modifiers (plains, forest, mountains, desert, swamp, urban)",
+    "Ebee Super Optimization (ESO): Geometry caching for fast startup and large map support",
+    "Kruskal's Algorithm border highlighting for country frontlines",
+    "Turn-based economy system (The Pulse): tax collection, population growth, troop recruitment",
+    "Procedural world events and LLM-generated news narratives",
+    "Three-tier AI fallback: Online (OpenAI), Local (Ollama), Offline (rule-based heuristics)",
+    "Multi-provider LLM support: OpenAI, Anthropic, DeepSeek, Ollama, and 20+ providers",
+    "Province ownership vs. military control separation with event bus architecture"
+  ],
+  "publicApiSurface": [
+    "EbeeEngine.__init__(statefilepath, provincefilepath, countrydatafilepath)",
+    "EbeeEngine.loadworld(onprogress=None)",
+    "EbeeEngine.declarewar(attackercountry, defendercountry)",
+    "EbeeEngine.getcountrydata(countryname)",
+    "EbeeEngine.getprovincedetails(provinceid)",
+    "EbeeEngine.getstatedetails(stateid)",
+    "EbeeEngine.getdetailsatmouse(mouseposition, zoomvalue, camerax, cameray)",
+    "EbeeEngine.getprovinceatmouse(mouseposition, zoomvalue, camerax, cameray)",
+    "EbeeEngine.on(eventname, callback) / EbeeEngine.subscribe(eventname, callback)",
+    "EbeeEngine.off(eventname, callback) / EbeeEngine.unsubscribe(eventname, callback)",
+    "EbeeEngine.emit(eventname, payload)",
+    "EbeeEngine.onWarDeclaration(callback)",
+    "findprovincepath(startprovinceid, goalprovinceid, provincemap, provincegraph)",
+    "buildprovinceadjacencygraph(provincemap, onprogress=None)",
+    "processmovementorders(movementorderlist, provincemap, emit)",
+    "loadsvgshapes(filepath, onprogress=None)",
+    "getmapbox(shapelist)",
+    "EngineEventType (WORLDLOADED, WARDECLARED, NEXTTURN, COMBATRESOLVED, PROVINCECONTROLCHANGED, etc.)",
+    "EventBus.subscribe(eventname, callback)",
+    "EventBus.emit(eventname, payload)"
+  ]
+}

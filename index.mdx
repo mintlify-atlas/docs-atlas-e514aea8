@@ -1,97 +1,63 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Ebee Conquest: Turn-Based Grand Strategy War Simulator"
+description: "Ebee Conquest is a turn-based grand strategy war simulator powered by the Ebee Engine, with LLM-driven NPC nations, A* pathfinding, and procedural world events."
 ---
 
-## Setting up
+Ebee Conquest is a turn-based grand strategy war simulator where you command nations, conquer provinces, and shape global history through conquest, diplomacy, and economic growth. Built on the custom **Ebee Engine**, it features the **dNPC™ system** — non-player nations powered by large language models that react with distinct personalities, ideologies, and strategic decisions.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Get Ebee Conquest running on your machine in minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Installation guide" icon="download" href="/installation">
+    Detailed setup instructions, prerequisites, and troubleshooting
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Game concepts" icon="map" href="/concepts/map-and-provinces">
+    Learn how provinces, states, economy, and combat work
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="dNPC™ system" icon="brain" href="/ai/dnpc-overview">
+    Understand LLM-driven NPC nations and diplomacy
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What is Ebee Conquest?
 
-Everything you need to create world-class documentation.
+Ebee Conquest is a **Google Maps-style, 2D turn-based grand strategy war simulator**. The game world is built from SVG map data that the Ebee Engine converts into fully interactive, clickable provinces and states. Each turn, you recruit troops, order movements, manage your economy, and respond to procedurally generated world events.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+What sets Ebee Conquest apart is its **dNPC™ system**: every non-player nation is controlled by an LLM agent. These AI nations form alliances, declare wars, and negotiate based on their leader's unique personality — not scripted behaviour. A hybrid validation layer prevents AI hallucinations from breaking game logic.
 
-## Need inspiration?
+<CardGroup cols={2}>
+  <Card title="Ebee Engine overview" icon="engine" href="/engine/overview">
+    The custom Python engine that powers the game world
+  </Card>
+  <Card title="LLM provider setup" icon="plug" href="/ai/llm-providers">
+    Connect OpenAI, Ollama, or any of 20+ supported providers
+  </Card>
+  <Card title="Engine API reference" icon="code" href="/api/ebee-engine-class">
+    Full API reference for the EbeeEngine class
+  </Card>
+  <Card title="Event system" icon="bolt" href="/engine/event-system">
+    Subscribe to game events from your own code
+  </Card>
+</CardGroup>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+## Key features
+
+<Steps>
+  <Step title="SVG-driven world map">
+    The game loads provinces and states from SVG files, converts path data into polygon hitboxes, and renders an infinitely scrollable 2D map with horizontal world-wrapping.
+  </Step>
+  <Step title="dNPC™ AI nations">
+    Non-player nations are driven by LLMs via a three-tier fallback — online (OpenAI/Anthropic/etc.), local (Ollama), or offline rule-based heuristics. Each NPC has a personality that influences its diplomatic decisions.
+  </Step>
+  <Step title="Turn-based economy (The Pulse)">
+    Each end-of-turn cycle collects taxes, grows population, and scales infrastructure based on province count. Balance gold and population to sustain your war machine.
+  </Step>
+  <Step title="A* pathfinding with terrain costs">
+    Unit movement uses A* pathfinding across the province adjacency graph, with terrain modifiers for plains, forest, mountains, desert, swamp, and urban areas.
+  </Step>
+</Steps>
+
+<Note>
+Ebee Conquest currently supports **Windows only** and is under active development. Some features shown in the engine reference are still being implemented.
+</Note>

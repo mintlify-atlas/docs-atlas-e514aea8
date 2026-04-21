@@ -1,0 +1,50 @@
+---
+title: "Ebee Engine: custom Python strategy map engine"
+description: "The Ebee Engine converts SVG map data into interactive provinces, handles A* pathfinding, border rendering, and powers the full game loop."
+---
+
+The Ebee Engine (EE) is the core runtime that transforms static SVG files into a fully interactive, gameplay-ready strategic map. It handles everything from SVG parsing and polygon conversion to province adjacency graphs, A\* pathfinding, event dispatch, and the main game loop — all written in Python on top of pygame-ce.
+
+## Architecture overview
+
+<CardGroup cols={2}>
+  <Card title="SVG processing" icon="file-code" href="/engine/svg-loading">
+    Parses SVG path elements into polygon point lists and bounding rectangles used for hit-testing and rendering.
+  </Card>
+  <Card title="ESO optimization" icon="bolt" href="/engine/eso-optimization">
+    Caches parsed SVG geometry to disk so repeat launches skip expensive reprocessing.
+  </Card>
+  <Card title="Event system" icon="bell" href="/engine/event-system">
+    Publish/subscribe EventBus with typed EngineEventType events for decoupled game systems.
+  </Card>
+  <Card title="Engine API" icon="code" href="/api/ebee-engine-class">
+    The EbeeEngine public interface — load the world, query provinces, declare war, and subscribe to events.
+  </Card>
+</CardGroup>
+
+## Module breakdown
+
+| Module | Purpose |
+|---|---|
+| `core.py` | SVG parsing, polygon conversion, color management |
+| `camera.py` | Viewport transforms, zoom, pan, edge-pan |
+| `movement.py` | Province graph, A\* pathfinding, combat, frontlines |
+| `economy.py` | Gold/population, recruit costs, end-turn delta |
+| `events.py` | EventBus, EngineEventType enum |
+| `api.py` | EbeeEngine public interface |
+| `gui.py` | HUD rendering, troop badges, country labels, borders |
+| `runtime.py` | Main game loop, loading screen, input handling |
+| `diagnostics.py` | Startup timing, memory logging, slow-path warnings |
+| `console.py` | Dev console for in-game debugging |
+
+## Map & geometry
+
+The engine reads two SVG files at startup. `states.svg` contains top-level geographic regions (e.g. "Malaya"), and `provinces.svg` contains their sub-divisions (e.g. "Malaya_01", "Malaya_02"). Each `<path>` element is parsed via `svgelements`, sampled into a polygon point list, and stored alongside a bounding `pygame.Rect`. Those shape dicts are the foundation every other system — rendering, hit-testing, adjacency — builds on.
+
+## Pathfinding & movement
+
+`movement.py` constructs a province adjacency graph at load time by testing whether bounding rectangles and shared border segments overlap. Once the graph is ready, A\* pathfinding routes unit movement orders across provinces, applying per-terrain cost multipliers (plains = 1.0×, mountains = 1.8×, etc.) to find the optimal path.
+
+<Note>
+`runtime.py` contains the main game loop and should not be imported directly. Use `engine.api` (`EbeeEngine`) instead.
+</Note>

@@ -1,0 +1,51 @@
+---
+title: "Ebee Super Optimization: geometry caching"
+description: "ESO caches parsed SVG polygon data to disk so repeat game launches skip expensive SVG reprocessing and load maps significantly faster."
+---
+
+Parsing hundreds of complex SVG paths on every launch adds measurable startup time, especially for large maps with many provinces. The Ebee Super Optimization (ESO) system solves this by serializing the parsed shape list to a pickle cache on first run and loading directly from that cache on subsequent launches.
+
+## How ESO works
+
+On the first run, `loadsvgshapes()` parses the SVG normally, then calls `eso_storecache()` to write the resulting shape list to disk. On every subsequent run, `eso_loadcache()` reads that file. If the cache format version matches the current `esoversion` constant, the cached shape list is returned immediately and SVG parsing is skipped entirely.
+
+A successful cache hit prints the following to the console:
+
+```
+ESO cache hit for states.svg with 26 shapes!
+```
+
+If the format version stored in the cache does not match `esoversion`, the cache is treated as stale and the full parsing path runs again.
+
+## Cache file location
+
+Cache files are written to a `.ebee_super_optimization/` directory relative to the SVG source file.
+
+```python
+# Cache file path example
+# states.svg → .ebee_super_optimization/states.ebeecache_v1.pkl
+```
+
+The filename pattern is `{stem}.ebeecache_v{esoversion}.pkl`. Files are written atomically: ESO first writes to a `.ebeetemp` file, then uses `os.replace()` to move it into place, avoiding partial reads.
+
+## What is cached
+
+- Shape IDs (the `id` attribute from each `<path>` element)
+- Polygon point lists for every sub-path
+- Bounding rectangles (`pygame.Rect`) for each polygon and shape
+
+## What triggers a cache rebuild
+
+| Condition | Result |
+|---|---|
+| Cache file does not exist | Full SVG parse, new cache written |
+| `formatversion` in cache does not match `esoversion` | Full SVG parse, new cache written |
+| `OSError` reading the cache file | Full SVG parse, new cache written |
+
+<Tip>
+Delete the `.ebee_super_optimization/` directory to force a full cache rebuild. This is the recommended approach after editing `states.svg` or `provinces.svg`.
+</Tip>
+
+<Warning>
+Editing `states.svg` or `provinces.svg` without clearing the cache will cause the engine to use stale geometry. The cache does not check file modification time — you must delete it manually after any SVG change.
+</Warning>

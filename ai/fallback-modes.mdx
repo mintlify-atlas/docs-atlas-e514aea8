@@ -1,0 +1,49 @@
+---
+title: "AI fallback modes: online, local, and offline"
+description: "Ebee Conquest uses three AI tiers so the game stays playable in any environment, from premium cloud APIs to fully offline rule-based heuristics."
+---
+
+Not every player has an API key, and not every machine has internet access. Ebee Conquest's three-tier fallback strategy means you are never blocked from playing by a missing credential or a flaky connection. The game detects what is available at startup and uses the best tier it can reach, dropping to the next tier automatically if the preferred option is unavailable.
+
+## Tier 1 — Online mode
+
+Online mode connects dNPC™ agents to cloud APIs such as OpenAI, Anthropic, DeepSeek, and the other providers listed on the [supported providers](/ai/llm-providers) page. The LLM receives the full leader profile — ideology, reputation, and world tension — and returns a reasoned diplomatic or military decision.
+
+- Highest output quality and the most personality-consistent NPC behaviour
+- Requires a valid API key and an active internet connection
+- Best for: competitive play and the full dNPC™ experience
+
+## Tier 2 — Local mode
+
+Local mode routes requests to an Ollama instance running on your own hardware. No data leaves your machine, there is no per-token cost, and play continues without an internet connection.
+
+- No API cost, no internet required after the initial model pull
+- Output quality scales with the model you choose — larger quantised models perform better
+- Best for: private play, development workflows, and air-gapped setups
+
+<Tip>
+  Ollama with `llama3.2` is a good starting point for local mode. Pull it once with `ollama pull llama3.2`, then launch the game normally. Ebee Conquest will detect the running Ollama instance automatically.
+</Tip>
+
+## Tier 3 — Offline mode
+
+Offline mode bypasses all LLM providers and drives NPC decisions with a rule-based heuristic system. Decisions are computed locally in microseconds and require no external dependency.
+
+- Zero latency — decisions are computed in-process
+- No AI provider or internet connection needed
+- NPC behaviour is deterministic rather than personality-driven
+- Best for: automated testing, low-end hardware, and quick games where AI depth is not a priority
+
+<Note>
+  Offline mode is always available as a last resort. If online mode fails and Ollama is not detected, the game falls back to offline mode silently so play is never interrupted.
+</Note>
+
+## Mode selection
+
+The game resolves which tier to use through an automatic fallback cascade at startup:
+
+1. If a configured API key is present and the endpoint is reachable, online mode is used.
+2. If Ollama is running locally and responds to a health check, local mode is used.
+3. If neither is available, the game starts in offline mode.
+
+No manual configuration is required to trigger a fallback. The cascade runs automatically at startup each time you launch the game.

@@ -1,0 +1,44 @@
+---
+title: "Ebee Conquest: Grand Strategy War Simulator"
+description: "Ebee Conquest is a Windows-only grand strategy game on the custom Ebee Engine, featuring dNPC™ — LLM-powered NPC nations with personality-driven diplomacy."
+---
+
+Ebee Conquest is a turn-based sandbox grand strategy war simulator where you command nations and shape global history through conquest, diplomacy, and economic growth. It runs on the **Ebee Engine** — a custom Python map and physics engine — and introduces the **dNPC™ system**, where every non-player nation is controlled by a large language model that reacts with ideology, reputation, and personality rather than fixed scripts.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Get running fast" icon="rocket" href="/quickstart">
+    Clone the repository, install dependencies, and launch the game in under five minutes.
+  </Card>
+  <Card title="Game map concepts" icon="map" href="/concepts/map-and-provinces">
+    Learn how SVG-driven provinces, states, and the interactive world map work.
+  </Card>
+  <Card title="dNPC™ AI system" icon="brain" href="/ai/dnpc-overview">
+    Understand how LLM-driven NPC nations form alliances, declare wars, and negotiate.
+  </Card>
+  <Card title="Ebee Engine" icon="gear" href="/engine/overview">
+    Explore the custom Python engine that converts SVG data into interactive gameplay.
+  </Card>
+</CardGroup>
+
+## Tech stack
+
+| Component | Technology |
+| :--- | :--- |
+| Engine | Ebee Engine (custom Python map and physics engine) |
+| Graphics and UI | Pygame, Pygame-GUI |
+| AI orchestration | Pydantic-AI, LangGraph |
+| Data management | SQLite3, JSON |
+
+## Development team
+
+| Member | Role | Primary contributions |
+| :--- | :--- | :--- |
+| **Ryan** | Lead Developer | Engine core, performance, LLM integration (Pydantic-AI), optimization |
+| **Benedict C.** | Game Logic & UI | UI/UX design, combat math, save/load systems |
+| **Adam S.** | Narrative Systems | Database setup, prompt engineering, NPC personality logic |
+
+<Warning>
+Ebee Conquest currently supports **Windows only** and is under **active development**. Functionality may change between releases without notice.
+</Warning>

@@ -1,0 +1,63 @@
+---
+title: "Economy system: gold, population, and recruitment"
+description: "Ebee Conquest's economy runs each end-of-turn cycle, scaling gold income and population growth with province count to fund troop recruitment."
+---
+
+Ebee Conquest uses a turn-based economy sometimes called "The Pulse" — a simple but strategic resource loop that rewards territorial expansion. At the end of every turn you receive gold and population based on how many provinces you control. You spend those resources recruiting new troops. The system is intentionally lean: two resources, two income formulas, one recruitment action.
+
+## Default economy parameters
+
+All economy values are defined in `defaulteconomy` in `engine/economy.py`. These are the defaults applied to every player unless overridden by a custom economy config:
+
+| Parameter | Default | Description |
+|---|---|---|
+| `startinggold` | 1200 | Gold at game start |
+| `startingpopulation` | 2500 | Population at game start |
+| `recruitamount` | 100 | Troops added per recruit action |
+| `recruitgoldcostperunit` | 1 | Gold cost per unit recruited |
+| `recruitpopulationcostperunit` | 1 | Population cost per unit recruited |
+| `mingoldincome` | 5 | Minimum gold income per turn |
+| `goldincomedivisor` | 5 | Divides province count to determine gold income |
+| `minpopulationgrowth` | 10 | Minimum population growth per turn |
+| `populationgrowthdivisor` | 3 | Divides province count to determine population growth |
+
+## Gold income formula
+
+Each turn, gold income is calculated by `getendturneconomydelta` in `engine/economy.py`:
+
+```python
+gold_income = max(mingoldincome, province_count // goldincomedivisor)
+```
+
+With the defaults, a player controlling 20 provinces earns `max(5, 20 // 5)` = `max(5, 4)` = **5** gold (the minimum floor kicks in). A player controlling 30 provinces earns `max(5, 30 // 5)` = **6** gold. The minimum of 5 ensures income never stalls to zero even when a player holds very few provinces.
+
+## Population growth formula
+
+Population growth follows the same pattern:
+
+```python
+population_growth = max(minpopulationgrowth, province_count // populationgrowthdivisor)
+```
+
+With the defaults, a player controlling 15 provinces grows by `max(10, 15 // 3)` = **5** — below the floor — so they receive 10. A player controlling 60 provinces grows by `max(10, 60 // 3)` = **20** population per turn.
+
+## Recruitment
+
+To recruit troops, your gold and population must each meet or exceed the cost for the requested batch:
+
+```python
+required_gold = recruitamount * recruitgoldcostperunit        # 100 * 1 = 100
+required_population = recruitamount * recruitpopulationcostperunit  # 100 * 1 = 100
+```
+
+The `canrecruittroops` function in `engine/economy.py` gates the recruitment action. It returns `True` only when `playergold >= requiredgold` and `playerpopulation >= requiredpopulation`. If either resource falls short, the Recruit button in the HUD is disabled.
+
+Recruited troops are placed in a province you control. The `recruitamount` value (default 100) is fixed per action — you cannot recruit a partial batch.
+
+### Development mode bypass
+
+When `developmentmode` is `True`, `canrecruittroops` always returns `True` regardless of current gold and population. This allows unlimited recruitment during testing without manually adding resources. Development mode is toggled via `dev.txt` in the project root and is never active in production builds.
+
+<Tip>
+Expanding your province count is the primary lever for increasing income. Because both formulas use integer division, capturing 5 additional provinces can jump you past a divisor boundary and meaningfully increase your per-turn income — prioritize contiguous expansion over isolated grabs to also improve your defensive frontline.
+</Tip>

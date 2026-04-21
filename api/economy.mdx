@@ -1,0 +1,124 @@
+---
+title: "Economy API: gold, population, and recruitment"
+description: "Reference for the economy module: player resource init, end-of-turn gold and population income formulas, recruit cost calculation, and dev mode bypass."
+---
+
+The economy module (`engine/economy.py`) implements "The Pulse" — the turn-based system that grows gold and population each end-of-turn cycle based on province count. It also handles troop recruitment costs and resource checks.
+
+## Default economy configuration
+
+All parameters come from `defaulteconomy` in `engine/economy.py`:
+
+| Parameter | Default | Description |
+|---|---|---|
+| `startinggold` | 1200 | Gold at game start |
+| `startingpopulation` | 2500 | Population at game start |
+| `recruitamount` | 100 | Troops recruited per action |
+| `recruitgoldcostperunit` | 1 | Gold cost per recruited unit |
+| `recruitpopulationcostperunit` | 1 | Population cost per recruited unit |
+| `mingoldincome` | 5 | Minimum gold income per turn |
+| `goldincomedivisor` | 5 | Province count divisor for gold income |
+| `minpopulationgrowth` | 10 | Minimum population growth per turn |
+| `populationgrowthdivisor` | 3 | Province count divisor for population growth |
+
+## getdefaulteconomyconfig()
+
+Returns a copy of the default economy configuration dict.
+
+```python
+from engine.economy import getdefaulteconomyconfig
+
+config = getdefaulteconomyconfig()
+# {"startinggold": 1200, "startingpopulation": 2500, ...}
+```
+
+## initializeplayereconomy()
+
+Returns the starting resource values for a new game.
+
+```python
+from engine.economy import initializeplayereconomy
+
+gold, population, recruit_amt, gold_cost, pop_cost = initializeplayereconomy()
+# (1200, 2500, 100, 1, 1)
+```
+
+<ParamField path="economyconfig" type="dict" default="None">
+  Optional custom economy config dict. Defaults to `defaulteconomy`.
+</ParamField>
+
+## getendturneconomydelta()
+
+Computes the gold income and population growth for a single end-of-turn tick.
+
+**Formulas:**
+- Gold income: `max(mingoldincome, province_count // goldincomedivisor)`
+- Population growth: `max(minpopulationgrowth, province_count // populationgrowthdivisor)`
+
+```python
+from engine.economy import getendturneconomydelta
+
+gold_income, pop_growth = getendturneconomydelta(ownedprovincecount=20)
+# max(5, 20 // 5) = max(5, 4) = 5   (floor applies)
+# max(5, 25 // 5) = max(5, 5) = 5
+# max(5, 30 // 5) = max(5, 6) = 6
+```
+
+<ParamField path="ownedprovincecount" type="integer" required>Number of provinces the player controls.</ParamField>
+<ParamField path="economyconfig" type="dict" default="None">Custom economy config. Defaults to `defaulteconomy`.</ParamField>
+
+## getrecruitcosts()
+
+Calculates total gold and population cost for a recruitment action.
+
+```python
+from engine.economy import getrecruitcosts
+
+gold_cost, pop_cost = getrecruitcosts(
+    recruitamount=100,
+    recruitgoldcostperunit=1,
+    recruitpopulationcostperunit=1
+)
+# (100, 100)
+```
+
+## canrecruittroops()
+
+Checks whether the player has enough resources to recruit.
+
+```python
+from engine.economy import canrecruittroops
+
+can_recruit = canrecruittroops(
+    playergold=500,
+    playerpopulation=800,
+    requiredgold=100,
+    requiredpopulation=100
+)
+# True
+```
+
+<ParamField path="developmentmode" type="bool" default="False">
+  If `True`, always returns `True` regardless of resource levels (dev bypass).
+</ParamField>
+
+## applyendturneconomy()
+
+Applies end-of-turn gold and population gains to the player's current totals.
+
+```python
+from engine.economy import applyendturneconomy
+
+new_gold, new_pop = applyendturneconomy(
+    playercountry="Malaysia",
+    provincemap=engine.provincemap,
+    playergold=1200,
+    playerpopulation=2500,
+)
+```
+
+Internally calls `getendturneconomydelta()` after counting the player's controlled provinces. Returns `(playergold, playerpopulation)` unchanged if `playercountry` is `None`.
+
+<Tip>
+Expand your province count to grow your economy faster. With 30 provinces and default settings, gold income is 6/turn vs. the 5/turn floor for small nations.
+</Tip>

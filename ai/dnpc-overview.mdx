@@ -1,0 +1,48 @@
+---
+title: "dNPC™: LLM-driven non-player nations"
+description: "The dNPC™ system gives each non-player nation in Ebee Conquest an LLM-powered agent with a personality that drives diplomacy, war, and negotiation."
+---
+
+dNPC™ (dynamic Non-Player Country) is the AI diplomacy layer powering every nation you don't control in Ebee Conquest. Instead of scripted behaviour trees, each NPC nation runs an LLM agent that reads the current world state and produces decisions — who to threaten, when to declare war, and how to respond to your moves. The result is a geopolitical simulation that feels reactive rather than predetermined.
+
+## How it works
+
+Each NPC nation has a **leader profile** that encodes three personality factors: ideology, reputation, and world tension awareness. These factors are passed as context to the LLM on every decision cycle, shaping the tone and risk appetite of the generated response.
+
+LLM reasoning produces diplomatic text and structured action payloads. Before any action reaches the game state, a **rigid algorithmic validation layer** checks it against the current rule set. This layer rejects moves that would violate game rules — hallucinated province names, invalid attack vectors, or out-of-sequence actions are silently discarded. The LLM can colour the flavour of a decision, but it cannot corrupt the simulation.
+
+### dNPC personality factors
+
+| Factor | Effect |
+| --- | --- |
+| Ideology | Determines base disposition — expansionist leaders declare war more readily than isolationist ones |
+| Reputation | Tracks past behaviour; a nation with a history of broken agreements faces harsher responses |
+| World tension | A global scalar that makes all nations more aggressive as conflict spreads |
+
+## News system
+
+Game events surface to the player through a news popup system. The `NewsSystem` subscribes to engine events and queues `NewsItem` banners that appear on screen in priority order.
+
+| Event | Banner text |
+| --- | --- |
+| `WARDECLARED` | `{ATTACKER} DECLARED WAR!` |
+| `countrycollapsed` | `{NATION} COLLAPSED!` |
+| `newspopup` | Custom title and description supplied by the caller |
+
+The `newspopup` event type lets the developer console or external API push arbitrary banners without coupling to a specific game event. The `countrycollapsed` event is a specialised wrapper built on top of the same generic `pushnews` path, with a fixed priority of 10 — the highest in the queue.
+
+## Event-driven architecture
+
+Diplomatic outcomes are exposed through the `EbeeEngine` event bus. Subscribe to `onWarDeclaration` to react to any war declaration, whether triggered by a dNPC agent or the player:
+
+```python
+engine.onWarDeclaration(lambda payload: print(
+    f"{payload['attacker']} declared war on {payload['defender']} on turn {payload['turn']}"
+))
+```
+
+The payload dictionary always contains `attacker`, `defender`, and `turn`. You can also subscribe directly to any `EngineEventType` value using `engine.on(eventname, callback)` or the equivalent `engine.subscribe(eventname, callback)`.
+
+<Note>
+  dNPC™ integration is under active development and some providers are still being wired up. Expect changes to the agent reasoning loop and provider configuration as the system matures.
+</Note>

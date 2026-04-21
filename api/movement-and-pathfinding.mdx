@@ -1,0 +1,172 @@
+---
+title: "Movement, pathfinding, and combat API"
+description: "Reference for province graph construction, A* pathfinding, movement order processing, combat resolution, troop split/merge, and province controller management."
+---
+
+The movement module provides the pathfinding and combat engine powering unit orders in Ebee Conquest. These functions operate on the province map and adjacency graph built by `EbeeEngine.loadworld()`.
+
+## buildprovinceadjacencygraph()
+
+Constructs a spatial-grid adjacency graph over all provinces. Two provinces are considered adjacent only when they share a real border segment — bounding-box overlap alone is insufficient.
+
+```python
+from engine.movement import buildprovinceadjacencygraph
+
+graph = buildprovinceadjacencygraph(provincemap)
+# {"Malaya_01": {"Malaya_02", "Malaya_03"}, "Malaya_02": {"Malaya_01"}, ...}
+```
+
+<ParamField path="provincemap" type="dict" required>
+  Dict of `{provinceid: province_dict}` as built by `prepareprovincemetadata()`.
+</ParamField>
+<ParamField path="onprogress" type="callable" default="None">
+  Progress callback `(completed, total) -> bool`. Return `False` to cancel; function returns `None`.
+</ParamField>
+
+Returns a dict mapping each province ID to a `set` of its neighbour IDs, or `None` if cancelled.
+
+## prepareprovincemetadata()
+
+Enriches raw SVG province shapes with default gameplay fields before the graph is built.
+
+```python
+from engine.movement import prepareprovincemetadata
+
+enriched = prepareprovincemetadata(raw_shapes)
+```
+
+Added fields per province:
+
+| Field | Default | Description |
+|---|---|---|
+| `parentstateid` | derived | Parent state ID from province ID |
+| `terrain` | `"plains"` | Terrain type for move-cost calculation |
+| `troops` | `0` | Stationed troop count |
+| `center` | computed | World-space (x, y) bounding-box center |
+| `ownercountry` | `None` | Legal owner (set later from country data) |
+| `controllercountry` | `None` | Military controller (set later) |
+| `country` | `None` | Compatibility alias for `controllercountry` |
+
+## findprovincepath()
+
+A* pathfinding across the province adjacency graph, weighted by terrain move costs.
+
+```python
+from engine.movement import findprovincepath
+
+path = findprovincepath(
+    startprovinceid="Malaya_01",
+    goalprovinceid="Malaya_05",
+    provincemap=engine.provincemap,
+    provincegraph=engine.provincegraph,
+)
+# ["Malaya_01", "Malaya_02", "Malaya_05"]
+# Returns [] if no path exists
+```
+
+<ParamField path="startprovinceid" type="string" required>Starting province ID.</ParamField>
+<ParamField path="goalprovinceid" type="string" required>Destination province ID.</ParamField>
+<ParamField path="provincemap" type="dict" required>Province dict from `EbeeEngine.provincemap`.</ParamField>
+<ParamField path="provincegraph" type="dict" required>Adjacency graph from `EbeeEngine.provincegraph`.</ParamField>
+<ParamField path="allowedprovinceidset" type="set" default="None">
+  If provided, pathfinding is restricted to this set of province IDs.
+</ParamField>
+
+## getterrainmovecost()
+
+Returns the movement cost multiplier for a province based on its terrain.
+
+```python
+from engine.movement import getterrainmovecost
+
+cost = getterrainmovecost(province)  # e.g. 1.8 for "mountains"
+```
+
+| Terrain | Cost multiplier |
+|---|---|
+| plains | 1.0 |
+| forest | 1.25 |
+| hills | 1.35 |
+| mountains | 1.8 |
+| desert | 1.2 |
+| swamp | 1.5 |
+| urban | 1.1 |
+
+Defaults to `1.0` for any unrecognized terrain value.
+
+## processmovementorders()
+
+Advances all active movement orders by one turn: moves units one hop, resolves combat at contested provinces, and fires the appropriate events.
+
+```python
+from engine.movement import processmovementorders
+
+processmovementorders(movementorderlist, provincemap, emit=eventbus.emit)
+```
+
+This function **mutates** both `movementorderlist` (removing finished orders) and `provincemap` (updating troop counts and controllers). It fires:
+
+- `COMBATRESOLVED` when attackers meet defenders
+- `PROVINCECONTROLCHANGED` when a province changes hands
+- `MOVEORDERFINISHED` when an order completes or all troops are lost
+
+**Combat resolution:** if `attackers <= defenders`, attackers are destroyed and defenders lose attacker-count troops. If `attackers > defenders`, the province is captured and control changes.
+
+## getprovincecontroller() and getprovinceowner()
+
+Read the current military controller and legal owner of a province.
+
+```python
+from engine.movement import getprovincecontroller, getprovinceowner
+
+controller = getprovincecontroller(province)  # "Thailand"
+owner      = getprovinceowner(province)       # "Malaysia"
+```
+
+- `getprovincecontroller` reads `controllercountry`, falling back to `country`
+- `getprovinceowner` reads `ownercountry`, falling back to `country`
+
+## setprovincecontroller()
+
+Updates a province's military controller and keeps the `country` compatibility alias in sync.
+
+```python
+from engine.movement import setprovincecontroller
+
+# Before: {"ownercountry": "Malaysia", "controllercountry": "Malaysia"}
+setprovincecontroller(province, "Thailand", (88, 157, 216))
+# After:  {"ownercountry": "Malaysia", "controllercountry": "Thailand",
+#           "country": "Thailand", "countrycolor": (88, 157, 216)}
+```
+
+<ParamField path="province" type="dict" required>Province dict to mutate.</ParamField>
+<ParamField path="countryname" type="string" required>New controller country name.</ParamField>
+<ParamField path="countrycolor" type="tuple" default="None">Optional RGB color tuple for the new controller.</ParamField>
+
+## splitselectedtroops()
+
+Splits troops from selected provinces evenly to neighbours (single selection) or redistributes evenly across all selected provinces.
+
+```python
+from engine.movement import splitselectedtroops
+
+result = splitselectedtroops(provincemap, provincegraph, ["Malaya_01"], "Malaysia")
+# {"success": True, "selectedprovinceids": ["Malaya_01", "Malaya_02"],
+#  "primaryprovinceid": "Malaya_01", "movedtroops": 200}
+```
+
+## mergeselectedtroops()
+
+Concentrates all troops from selected provinces into a single target province.
+
+```python
+from engine.movement import mergeselectedtroops
+
+result = mergeselectedtroops(provincemap, ["Malaya_01", "Malaya_02"], "Malaysia", targetprovinceid="Malaya_01")
+# {"success": True, "selectedprovinceids": ["Malaya_01"],
+#  "primaryprovinceid": "Malaya_01", "mergedtroops": 600}
+```
+
+<Note>
+Both `splitselectedtroops` and `mergeselectedtroops` only operate on provinces controlled by `playercountry`. Provinces belonging to other countries in the selection are silently ignored.
+</Note>

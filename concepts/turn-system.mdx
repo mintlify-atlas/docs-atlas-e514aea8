@@ -1,0 +1,57 @@
+---
+title: "How turns work in Ebee Conquest"
+description: "Each turn in Ebee Conquest processes movement orders, resolves combat, applies economy changes, and fires game events in sequence."
+---
+
+Ebee Conquest is a turn-based strategy game. Time advances in discrete turns: you issue orders, click End Turn, and the engine processes everything that happens in the world before handing control back to you. Understanding the turn sequence helps you predict when troops arrive, when gold is paid out, and when events fire.
+
+## Turn sequence
+
+Each time you click End Turn, the engine runs the following steps in order:
+
+<Steps>
+  <Step title="Issue movement orders">
+    During your turn you click provinces to select units and right-click a destination to queue a movement order. Orders are stored but not executed yet.
+  </Step>
+  <Step title="Click End Turn">
+    Clicking the End Turn button commits all queued orders and triggers the processing pipeline.
+  </Step>
+  <Step title="Process movement orders">
+    `processmovementorders` in `engine/movement.py` advances each order by one hop along its pre-computed A* path. Units move at most one province per turn — they cannot skip intermediate provinces.
+  </Step>
+  <Step title="Resolve combat">
+    If a moving unit enters a province controlled by a different country that has troops, combat resolves immediately during movement processing. The `COMBATRESOLVED` event fires with before and after troop counts.
+  </Step>
+  <Step title="Apply economy delta">
+    `applyendturneconomy` in `engine/economy.py` counts your controlled provinces, calculates gold income and population growth, and adds both to your totals.
+  </Step>
+  <Step title="Increment turn counter">
+    The internal turn counter increments by one.
+  </Step>
+  <Step title="NEXTTURN event fires">
+    The engine emits the `NEXTTURN` event. Any listener registered with `engine.on("nextturn", ...)` receives a payload containing the new turn number.
+  </Step>
+</Steps>
+
+## Game phases
+
+The engine tracks a current phase that gates which UI and logic is active:
+
+| Phase | Description |
+|---|---|
+| `choosecountry` | The game has started but the player has not yet selected a nation. The choose-country overlay is displayed and gameplay inputs are ignored. |
+| `play` | The player has chosen a country and the main gameplay loop is active. Movement orders, recruitment, diplomacy, and turn processing are all enabled. |
+
+## Movement speed
+
+Units move at most **one hop per turn** along the province adjacency graph. The `break` statement at `engine/movement.py:281` enforces this limit explicitly — the movement loop stops after the first successful hop regardless of remaining movement points. This means a unit moving from province A to province C through province B will take at minimum two turns to complete the journey.
+
+## Listening for NEXTTURN
+
+You can hook into the turn cycle by registering a listener for the `nextturn` event:
+
+```python
+engine.on("nextturn", lambda payload: print(f"Turn {payload['turn']}"))
+```
+
+The payload dict contains at least `turn`, the new turn number after incrementing. Use this hook to trigger scripted events, AI logic, or analytics that should run once per turn.

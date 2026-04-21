@@ -1,0 +1,119 @@
+---
+title: "Ebee Engine event system and EventBus"
+description: "The Ebee Engine uses an event bus to decouple game systems. Subscribe to typed events like WARDECLARED, NEXTTURN, and COMBATRESOLVED from your code."
+---
+
+The Ebee Engine uses a publish/subscribe pattern to keep its internal systems decoupled. Game modules emit named events with a payload dict, and any number of subscriber callbacks receive that payload. You never need to poll internal state — instead you subscribe once and react when something happens.
+
+## EngineEventType enum
+
+All built-in events are defined in `engine/events.py` as members of `EngineEventType`, which extends both `str` and `Enum`. The string value of each member is its lowercase name.
+
+| Event | Description |
+|---|---|
+| `WORLDLOADED` | Fires after map, provinces, and adjacency graph are fully loaded |
+| `COUNTRYCANDIDATESELECTED` | Player hovers over a country during the selection phase |
+| `PLAYERCOUNTRYSELECTED` | Player confirms their country selection |
+| `STATESELECTED` | Player clicks a state |
+| `PROVINCESELECTED` | Player clicks a province |
+| `MOVEORDERCREATED` | A new movement order is issued |
+| `MOVEORDERFINISHED` | A movement order reaches its destination or is cancelled |
+| `COMBATRESOLVED` | Combat occurs at a province |
+| `PROVINCECONTROLCHANGED` | Province ownership changes |
+| `NEXTTURN` | End-of-turn processing is complete |
+| `WARDECLARED` | A country declares war on another |
+| `TROOPSRECRUITED` | Troops are recruited at a province |
+
+## Subscribing to events
+
+Use `on()`, `subscribe()`, or one of the typed helper methods on `EbeeEngine`:
+
+```python
+from engine.api import EbeeEngine
+
+engine = EbeeEngine()
+
+# Method 1: on()
+engine.on("wardeclared", lambda payload: print(payload))
+
+# Method 2: subscribe() — same as on()
+engine.subscribe("nextturn", handle_next_turn)
+
+# Method 3: typed helper
+engine.onWarDeclaration(handle_war)
+```
+
+## Unsubscribing
+
+Pass the same callback reference to `off()` or `unsubscribe()`:
+
+```python
+# Store the callback reference
+def handle_war(payload):
+    print(payload)
+
+engine.on("wardeclared", handle_war)
+# ...later...
+engine.off("wardeclared", handle_war)
+```
+
+## Event payloads
+
+**WARDECLARED payload:**
+
+```python
+{
+    "attacker": "Malaysia",
+    "defender": "Thailand",
+    "turn": 5
+}
+```
+
+**NEXTTURN payload:**
+
+```python
+{
+    "turn": 6,
+    "playerCountry": "Malaysia",
+    "playerGold": 1450,
+    "playerPopulation": 2800
+}
+```
+
+**COMBATRESOLVED payload:**
+
+```python
+{
+    "provinceId": "Malaya_03",
+    "attackersBefore": 300,
+    "defendersBefore": 200,
+    "attackersAfter": 100,
+    "defendersAfter": 0
+}
+```
+
+**WORLDLOADED payload:**
+
+```python
+{
+    "stateCount": 26,
+    "provinceCount": 412,
+    "edgeCount": 1048
+}
+```
+
+## EventBus direct usage
+
+For advanced use cases you can work with `EventBus` directly without going through `EbeeEngine`:
+
+```python
+from engine.events import EventBus, EngineEventType
+
+bus = EventBus()
+bus.subscribe(EngineEventType.WARDECLARED, my_handler)
+bus.emit(EngineEventType.WARDECLARED, {"attacker": "X", "defender": "Y", "turn": 1})
+```
+
+<Note>
+Event names accept both string literals (e.g. `"wardeclared"`) and `EngineEventType` enum values (e.g. `EngineEventType.WARDECLARED`). They are equivalent — `EventBus` normalises both to the enum's string value.
+</Note>

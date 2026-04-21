@@ -1,0 +1,173 @@
+---
+title: "EbeeEngine class — full API reference"
+description: "Complete reference for EbeeEngine: constructor, world loading, war declaration, province and state queries, mouse hit-testing, and event subscription methods."
+---
+
+`EbeeEngine` is the primary public interface to the Ebee Engine. Instantiate it with paths to your SVG map files and country data, call `loadworld()` to initialize, then use its methods to query provinces, declare wars, and subscribe to game events.
+
+## Constructor
+
+```python
+from engine.api import EbeeEngine
+
+engine = EbeeEngine(
+    statefilepath="states.svg",
+    provincefilepath="provinces.svg",
+    countrydatafilepath="countries.json"
+)
+```
+
+<ParamField path="statefilepath" type="string" default="states.svg">
+  Path to the SVG file containing top-level state (region) boundaries.
+</ParamField>
+
+<ParamField path="provincefilepath" type="string" default="provinces.svg">
+  Path to the SVG file containing province (sub-region) boundaries.
+</ParamField>
+
+<ParamField path="countrydatafilepath" type="string" default="countries.json">
+  Path to the JSON file mapping states to countries and initial attributes.
+</ParamField>
+
+## loadworld()
+
+Parses SVG files, loads country data, enriches province metadata, and builds the province adjacency graph. Must be called before using any query methods.
+
+```python
+success = engine.loadworld()
+if not success:
+    print("World failed to load")
+```
+
+<ParamField path="onprogress" type="callable" default="None">
+  Optional progress callback `(completed: int, total: int) -> bool`. Return `False` to cancel loading.
+</ParamField>
+
+Returns `True` on success, `False` if any loading stage fails.
+
+## declarewar()
+
+Registers a war between two countries and fires the `WARDECLARED` event.
+
+```python
+payload = engine.declarewar("Malaysia", "Thailand")
+# {"attacker": "Malaysia", "defender": "Thailand", "turn": 3}
+```
+
+<ParamField path="attackercountry" type="string" required>
+  The country initiating the war declaration.
+</ParamField>
+
+<ParamField path="defendercountry" type="string" required>
+  The country being declared war upon.
+</ParamField>
+
+Returns the event payload dict, or `None` if either argument is missing or both are the same country.
+
+## getcountrydata()
+
+Returns a summary of a country's territorial and military state.
+
+```python
+data = engine.getcountrydata("Malaysia")
+print(data["controlledTroops"])  # e.g. 1200
+```
+
+<ResponseField name="country" type="string">Country name.</ResponseField>
+<ResponseField name="ownedProvinceCount" type="integer">Provinces legally owned by this country.</ResponseField>
+<ResponseField name="controlledProvinceCount" type="integer">Provinces currently under military control.</ResponseField>
+<ResponseField name="controlledTroops" type="integer">Total troops in all controlled provinces.</ResponseField>
+<ResponseField name="ownedProvinceIds" type="list[string]">Sorted list of owned province IDs.</ResponseField>
+<ResponseField name="controlledProvinceIds" type="list[string]">Sorted list of controlled province IDs.</ResponseField>
+<ResponseField name="ownedStateIds" type="list[string]">Sorted list of owned state IDs.</ResponseField>
+<ResponseField name="controlledStateIds" type="list[string]">Sorted list of controlled state IDs.</ResponseField>
+<ResponseField name="atWarWith" type="list[string]">Countries currently at war with this one.</ResponseField>
+<ResponseField name="turn" type="integer">Current turn number at time of query.</ResponseField>
+
+## getprovincedetails()
+
+Returns detail for a single province by ID.
+
+```python
+details = engine.getprovincedetails("Malaya_01")
+```
+
+<ResponseField name="id" type="string">Province ID.</ResponseField>
+<ResponseField name="stateId" type="string">Parent state ID.</ResponseField>
+<ResponseField name="terrain" type="string">Terrain type (e.g. "plains", "mountains").</ResponseField>
+<ResponseField name="troops" type="integer">Troops currently stationed here.</ResponseField>
+<ResponseField name="ownerCountry" type="string">Legal owner country.</ResponseField>
+<ResponseField name="controllerCountry" type="string">Current military controller.</ResponseField>
+<ResponseField name="countryColor" type="tuple">RGB color tuple for the controlling country.</ResponseField>
+<ResponseField name="center" type="tuple">World-space (x, y) center point.</ResponseField>
+
+## getstatedetails()
+
+Returns detail for a state (top-level region) by ID.
+
+```python
+details = engine.getstatedetails("Malaya")
+```
+
+<ResponseField name="id" type="string">State ID.</ResponseField>
+<ResponseField name="ownerCountry" type="string">Legal owner country.</ResponseField>
+<ResponseField name="controllerCountry" type="string">Military controller (None if mixed control).</ResponseField>
+<ResponseField name="provinceCount" type="integer">Number of provinces in this state.</ResponseField>
+<ResponseField name="provinceIds" type="list[string]">Sorted list of province IDs in this state.</ResponseField>
+<ResponseField name="controllerCountries" type="list[string]">All distinct controllers across provinces.</ResponseField>
+<ResponseField name="totalTroops" type="integer">Total troops across all provinces.</ResponseField>
+<ResponseField name="center" type="tuple">World-space center of the state bounding box.</ResponseField>
+
+## getdetailsatmouse()
+
+Returns province, state, and country context for whatever is under the mouse cursor. Returns empty sub-dicts when the cursor is over empty space.
+
+```python
+context = engine.getdetailsatmouse(
+    mouseposition=(640, 360),
+    zoomvalue=1.5,
+    camerax=100.0,
+    cameray=50.0
+)
+province = context["province"]  # {} if no province under cursor
+```
+
+<ParamField path="mouseposition" type="tuple" required>Screen-space (x, y) mouse coordinates.</ParamField>
+<ParamField path="zoomvalue" type="float" required>Current camera zoom level.</ParamField>
+<ParamField path="camerax" type="float" required>Camera X offset in screen pixels.</ParamField>
+<ParamField path="cameray" type="float" required>Camera Y offset in screen pixels.</ParamField>
+<ParamField path="screenrectangle" type="pygame.Rect" default="None">Optional screen clip rect for culling.</ParamField>
+<ParamField path="provincelist" type="list" default="None">Override province list; defaults to all loaded provinces.</ParamField>
+
+## getprovinceatmouse()
+
+Returns the province dict under the mouse, or `None`.
+
+```python
+province = engine.getprovinceatmouse((640, 360), 1.5, 100.0, 50.0)
+if province:
+    print(province["id"])
+```
+
+## Event subscription
+
+<ResponseField name="on(eventname, callback)" type="method">Subscribe to an event. Returns the callback.</ResponseField>
+<ResponseField name="subscribe(eventname, callback)" type="method">Alias for `on()`.</ResponseField>
+<ResponseField name="off(eventname, callback)" type="method">Unsubscribe. Returns True if found and removed.</ResponseField>
+<ResponseField name="unsubscribe(eventname, callback)" type="method">Alias for `off()`.</ResponseField>
+<ResponseField name="emit(eventname, payload)" type="method">Fire an event manually.</ResponseField>
+<ResponseField name="onWarDeclaration(callback)" type="method">Shortcut — subscribes to WARDECLARED.</ResponseField>
+
+```python
+def handle_war(payload):
+    print(f"{payload['attacker']} → {payload['defender']} (turn {payload['turn']})")
+
+engine.onWarDeclaration(handle_war)
+
+# Unsubscribe later
+engine.off("wardeclared", handle_war)
+```
+
+<Note>
+Event names accept both string literals (`"wardeclared"`) and `EngineEventType` enum values — they resolve to the same key. See the [Event System](/engine/event-system) page for all event types and payloads.
+</Note>

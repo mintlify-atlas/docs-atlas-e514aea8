@@ -1,0 +1,111 @@
+---
+title: "Install and configure Ebee Conquest"
+description: "Full setup guide for Ebee Conquest: system requirements, virtual environment, pygame conflict resolution, dependency installation, and first-run verification."
+---
+
+This guide covers a complete installation of Ebee Conquest, including how to set up a virtual environment, resolve the `pygame` versus `pygame-ce` conflict, install all dependencies, and verify the game launches correctly. Follow these steps if you want a clean, reproducible setup or if the quickstart ran into issues.
+
+## System requirements
+
+| Requirement | Details |
+| :--- | :--- |
+| Operating system | Windows (only) |
+| Python | 3.9 or later |
+| `pygame-ce` | 2.5.2 |
+| `pygame-gui` | 0.6.13 |
+| `svgelements` | 1.9.6 |
+
+## Installation steps
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone the project from GitHub and navigate into the project directory:
+
+    ```bash
+    git clone https://github.com/RyanMMU/ebee-conquest.git
+    cd ebee-conquest
+    ```
+  </Step>
+
+  <Step title="Create a virtual environment (optional but recommended)">
+    A virtual environment keeps Ebee Conquest's dependencies isolated from your system Python:
+
+    ```bash
+    python -m venv venv
+    ```
+
+    Activate it before continuing:
+
+    ```bash
+    venv\Scripts\activate
+    ```
+  </Step>
+
+  <Step title="Check for an existing pygame installation">
+    Run the following to see whether `pygame` (not `pygame-ce`) is already installed:
+
+    ```bash
+    pip show pygame
+    ```
+
+    If the command returns package information, proceed to step 4. If it returns nothing, skip to step 5.
+  </Step>
+
+  <Step title="Remove pygame if present">
+    `pygame` and `pygame-ce` cannot coexist. Uninstall `pygame` before installing the project requirements:
+
+    ```bash
+    pip uninstall pygame
+    ```
+  </Step>
+
+  <Step title="Install project dependencies">
+    Install all required packages from `requirements.txt`:
+
+    ```bash
+    pip install -r requirements.txt
+    ```
+  </Step>
+
+  <Step title="Verify the installation">
+    Launch the game to confirm everything is working:
+
+    ```bash
+    python main.py
+    ```
+
+    The main menu should open at 1280×720. If the game starts and the menu renders correctly, your installation is complete.
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Troubleshooting: pygame vs pygame-ce conflict">
+    Ebee Conquest depends on `pygame-ce` (Community Edition), which is a drop-in replacement for `pygame` but cannot be installed alongside it. If both are present in the same environment, Python will import the wrong one at runtime and you will see errors such as `ModuleNotFoundError` or unexpected attribute failures.
+
+    To resolve the conflict:
+
+    ```bash
+    pip uninstall pygame
+    pip install -r requirements.txt
+    ```
+
+    If you are using a virtual environment, activate it first before running these commands to avoid affecting your system Python installation.
+  </Accordion>
+
+  <Accordion title="Optional: setting up for dNPC™ AI">
+    The dNPC™ system uses LLMs to control non-player nations. Without a configured provider, the game runs in offline mode using rule-based heuristics.
+
+    To enable LLM-driven nations, set up one of the following:
+
+    - **OpenAI**: Set the `OPENAI_API_KEY` environment variable to your API key.
+    - **Ollama**: Install and run Ollama locally. The game supports it as a local inference backend.
+
+    See [LLM provider setup](/ai/llm-providers) for full configuration details and a list of all supported providers.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+On subsequent runs, the Ebee Engine's **ESO (Ebee Super Optimization)** cache kicks in. The engine saves preprocessed SVG map geometry so that province parsing is skipped on repeat launches. You will see `ESO cache hit` log messages when the cache is active, and map loading will be noticeably faster.
+</Note>

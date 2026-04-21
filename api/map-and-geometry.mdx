@@ -1,0 +1,129 @@
+---
+title: "Map and geometry helper functions"
+description: "Core helpers for loading SVG shapes, computing map bounds, transforming world coordinates to screen space, and polygon hit-testing in the Ebee Engine."
+---
+
+The Ebee Engine exposes a set of low-level geometry helpers used internally and available to integrators. These functions cover SVG loading, bounding-box computation, world-to-screen transforms, and point-in-polygon testing.
+
+## loadsvgshapes()
+
+Parses an SVG file and returns a list of shape dicts. On the first call it performs full SVG path parsing; subsequent calls may return from the ESO geometry cache.
+
+```python
+from engine.core import loadsvgshapes
+
+shapes = loadsvgshapes("states.svg")
+# [{"id": "Malaya", "polygons": [...], "rectangle": pygame.Rect(...)}, ...]
+```
+
+<ParamField path="filepath" type="string" required>Path to the SVG file to load.</ParamField>
+<ParamField path="onprogress" type="callable" default="None">
+  Progress callback `(completed: int, total: int) -> bool`. Return `False` to abort loading.
+</ParamField>
+
+Each shape dict contains:
+
+<ResponseField name="id" type="string">The SVG `id` attribute of the path element.</ResponseField>
+<ResponseField name="polygons" type="list">List of polygon dicts, each with `points` (list of (x,y) tuples) and `rectangle` (pygame.Rect).</ResponseField>
+<ResponseField name="rectangle" type="pygame.Rect">Bounding box covering all polygons in the shape.</ResponseField>
+
+## getmapbox()
+
+Computes the global bounding box across all loaded shapes. Use this to initialize the camera.
+
+```python
+from engine.core import loadsvgshapes, getmapbox
+
+shapes = loadsvgshapes("states.svg")
+box = getmapbox(shapes)
+print(f"Map size: {box['width']:.0f} x {box['height']:.0f}")
+```
+
+<ResponseField name="minimumx" type="float">Left edge of the map in world coordinates.</ResponseField>
+<ResponseField name="maximumx" type="float">Right edge.</ResponseField>
+<ResponseField name="minimumy" type="float">Top edge.</ResponseField>
+<ResponseField name="maximumy" type="float">Bottom edge.</ResponseField>
+<ResponseField name="width" type="float">Total map width.</ResponseField>
+<ResponseField name="height" type="float">Total map height.</ResponseField>
+
+## getscreenpoints()
+
+Transforms a list of world-space points into screen-space points given the current camera state.
+
+```python
+from engine.camera import getscreenpoints
+
+screen_pts = getscreenpoints([(10, 20)], zoomvalue=2.0, offsetx=5, offsety=-3)
+# [(25.0, 37.0)]
+```
+
+<ParamField path="pointlist" type="list" required>List of `(x, y)` world-space tuples.</ParamField>
+<ParamField path="zoomvalue" type="float" required>Current zoom level.</ParamField>
+<ParamField path="offsetx" type="float" required>Camera X offset (screen pixels).</ParamField>
+<ParamField path="offsety" type="float" required>Camera Y offset (screen pixels).</ParamField>
+
+## getscreenrectangle()
+
+Transforms a world-space `pygame.Rect` into screen space.
+
+```python
+from engine.camera import getscreenrectangle
+
+screen_rect = getscreenrectangle(world_rect, zoomvalue=1.5, offsetx=100, offsety=50)
+# pygame.Rect in screen coordinates
+```
+
+## getminimumzoomforheight()
+
+Returns the minimum zoom level that fits the full map height into the window.
+
+```python
+from engine.camera import getminimumzoomforheight
+
+min_zoom = getminimumzoomforheight(windowheight=720, mapbox={"height": 1440})
+# 0.5
+```
+
+## ispointinsidepolygon()
+
+Ray-casting point-in-polygon test. Returns `True` if the point lies inside the polygon.
+
+```python
+from engine.core import ispointinsidepolygon
+
+inside = ispointinsidepolygon((5, 5), [(0,0), (10,0), (10,10), (0,10)])
+# True
+```
+
+<ParamField path="point" type="tuple" required>Screen-space `(x, y)` point to test.</ParamField>
+<ParamField path="polygon" type="list" required>List of `(x, y)` polygon vertices in screen space.</ParamField>
+
+## getparentstateidfromprovinceid()
+
+Derives the parent state ID from a province ID by splitting on the last underscore. Applies a known typo-correction mapping.
+
+```python
+from engine.core import getparentstateidfromprovinceid
+
+getparentstateidfromprovinceid("Malaya_03")   # "Malaya"
+getparentstateidfromprovinceid("Trung_Bo_01") # "Trong_Bo"  (typo mapping)
+getparentstateidfromprovinceid("Malaya")      # "Malaya"    (no underscore)
+```
+
+## loadcountrydata()
+
+Reads `countries.json` and returns two lookup dicts: state→country and country→color.
+
+```python
+from engine.core import loadcountrydata
+
+state_to_country, country_to_color = loadcountrydata("countries.json")
+# state_to_country: {"Malaya": "Malaysia", ...}
+# country_to_color: {"Malaysia": (197, 92, 92), ...}
+```
+
+Colors are assigned dynamically via a contrast-maximizing random generator; the same `countries.json` always produces the same color assignments for a given run.
+
+<Note>
+`loadcountrydata()` returns `({}, {})` on any read or parse error — it never raises. Check that the returned dicts are non-empty if you need to verify the file loaded correctly.
+</Note>

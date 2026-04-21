@@ -1,0 +1,152 @@
+---
+title: "Camera and viewport API reference"
+description: "Reference for Ebee Engine camera helpers: zoom, pan, edge-panning, smooth zoom, coordinate transforms, and viewport clamping for the 2D scrollable map."
+---
+
+The camera module (`engine/camera.py`) manages the viewport over the game world. It handles zoom, panning, smooth zoom interpolation, edge-pan behaviour, and the coordinate transforms needed to convert world-space map data to screen-space pixels.
+
+## Camera state
+
+The camera is represented as a state object created by `createcamerastate()`. It holds `x`, `y` (pan offsets in screen pixels) and `zoom`.
+
+```python
+from engine.camera import createcamerastate
+
+camerastate = createcamerastate(windowwidth=1280, windowheight=720, mapbox=box)
+# camerastate.x, camerastate.y, camerastate.zoom
+```
+
+## Coordinate transforms
+
+### getscreenpoints()
+
+Transforms a list of world-space points into screen-space using the current camera.
+
+```python
+from engine.camera import getscreenpoints
+
+screen_pts = getscreenpoints(
+    pointlist=[(10, 20), (30, 40)],
+    zoomvalue=camerastate.zoom,
+    offsetx=camerastate.x,
+    offsety=camerastate.y
+)
+```
+
+### getscreenrectangle()
+
+Transforms a world-space `pygame.Rect` to screen space.
+
+```python
+from engine.camera import getscreenrectangle
+
+screen_rect = getscreenrectangle(
+    rectangle=province["rectangle"],
+    zoomvalue=camerastate.zoom,
+    offsetx=camerastate.x,
+    offsety=camerastate.y
+)
+```
+
+## Zoom
+
+### getminimumzoomforheight()
+
+Returns the minimum zoom level that fits the full map height within the window.
+
+```python
+from engine.camera import getminimumzoomforheight
+
+min_zoom = getminimumzoomforheight(windowheight=720, mapbox={"height": 1440})
+# 0.5
+```
+
+### Zoom constants
+
+| Constant | Value | Description |
+|---|---|---|
+| `minimumzoomvalue` | `0.5` | Absolute minimum zoom |
+| `maximumzoomvalue` | `20.0` | Maximum zoom-in level |
+| `zoomstepvalue` | `1.15` | Mouse-wheel zoom multiplier per tick |
+
+### updatesmoothzoom()
+
+Interpolates the current zoom toward the target zoom each frame for smooth zoom transitions. The anchor point keeps the map stable under the cursor as zoom changes.
+
+```python
+from engine.camera import updatesmoothzoom
+
+updatesmoothzoom(camerastate, anchorx=640, anchory=360, dt=0.016)
+```
+
+### enforceminimumzoom()
+
+Clamps zoom to the computed minimum for the current window size.
+
+```python
+from engine.camera import enforceminimumzoom
+
+enforceminimumzoom(camerastate, windowwidth=1280, windowheight=720, mapbox=box)
+```
+
+## Panning
+
+### applyedgepan()
+
+Moves the camera horizontally when the mouse is within `margin` pixels of the window edge.
+
+```python
+from engine.camera import applyedgepan
+
+applyedgepan(
+    camerastate,
+    mousex=1260,
+    windowwidth=1280,
+    elapsedseconds=0.016,
+    panmargin=40,
+    panspeed=600
+)
+```
+
+### clampcamerastate()
+
+Clamps vertical camera position so the map stays within the viewport.
+
+```python
+from engine.camera import clampcamerastate
+
+clampcamerastate(camerastate, windowheight=720, mapbox=box)
+```
+
+### clampverticalcamera()
+
+Lower-level vertical clamp function.
+
+```python
+from engine.camera import clampverticalcamera
+
+new_y = clampverticalcamera(cameray=50.0, zoomvalue=1.5, windowheight=720, mapbox=box)
+```
+
+### wraphorizontalcamera()
+
+Handles horizontal world-wrapping so the map scrolls infinitely east/west.
+
+```python
+from engine.camera import wraphorizontalcamera
+
+new_x = wraphorizontalcamera(camerax=4200.0, zoomvalue=1.0, mapbox=box)
+```
+
+## Default pan configuration
+
+The default edge-pan behaviour is configured via `defaultpanconfig` (a frozen `CameraPanConfig` dataclass):
+
+| Field | Default | Description |
+|---|---|---|
+| `margin` | `40` | Pixel distance from window edge that triggers panning |
+| `speed` | `600.0` | Pan speed in pixels per second |
+
+<Note>
+Vertical edge-panning is disabled in the current build to avoid accidental camera movement when clicking UI buttons near the top or bottom of the screen.
+</Note>

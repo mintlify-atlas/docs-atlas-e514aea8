@@ -1,0 +1,101 @@
+---
+title: "Map, provinces, and states in Ebee Conquest"
+description: "How the Ebee Engine represents the world as SVG-backed provinces nested inside states, with ownership, control, and color assignment."
+---
+
+The Ebee Engine models the game world as a two-level geographic hierarchy. At the top level are **states** — broad political or regional units such as Malaya or Siam. Each state is subdivided into one or more **provinces**, which are the smallest units of territory that troops occupy and combat resolves over. Every piece of land in the game belongs to exactly one province, and every province belongs to exactly one parent state.
+
+## Province data structure
+
+Each province is a Python dict created by `prepareprovincemetadata` in `engine/movement.py` and enriched at load time. The fields below reflect the runtime shape:
+
+```python
+{
+  "id": "Malaya_01",
+  "polygons": [...],
+  "rectangle": <pygame.Rect>,
+  "parentstateid": "Malaya",
+  "parentid": "Malaya",
+  "terrain": "plains",
+  "troops": 400,
+  "center": (123.4, 567.8),
+  "ownercountry": "Malaysia",
+  "controllercountry": "Thailand",
+  "country": "Thailand",
+  "countrycolor": (88, 157, 216)
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | `str` | Unique province identifier, e.g. `"Malaya_01"` |
+| `polygons` | `list` | List of polygon dicts, each with `points` and `rectangle` |
+| `rectangle` | `pygame.Rect` | Bounding box in world coordinates |
+| `parentstateid` | `str` | ID of the parent state |
+| `parentid` | `str` | Duplicate of `parentstateid`; set by `groupsubdivisionsbystate` |
+| `terrain` | `str` | Terrain type string; defaults to `"plains"` |
+| `troops` | `int` | Number of troops currently stationed here |
+| `center` | `tuple` | World-space centroid `(x, y)` computed from the bounding rect |
+| `ownercountry` | `str \| None` | The country that legally owns this province |
+| `controllercountry` | `str \| None` | The country currently controlling this province militarily |
+| `country` | `str \| None` | Compatibility alias for `controllercountry` |
+| `countrycolor` | `tuple` | RGB color tuple of the controlling country |
+
+## State data structure
+
+States are loaded from `states.svg` and carry province membership as well as aggregate control information:
+
+```python
+{
+  "id": "Malaya",
+  "polygons": [...],
+  "rectangle": <pygame.Rect>,
+  "ownercountry": "Malaysia",
+  "controllercountry": "Thailand",
+  "country": "Thailand",
+  "countrycolor": (88, 157, 216),
+  "subdivisions": [ ... province dicts ... ]
+}
+```
+
+`controllercountry` on a state is `None` when different provinces within the state are held by different countries (mixed control). `subdivisions` holds the list of province dicts that belong to this state.
+
+## Owner vs. controller
+
+The engine distinguishes two independent ownership concepts:
+
+- **`ownercountry`** — the country that holds legal sovereignty over the province. This is set once from `countries.json` at game start and does not change unless explicitly reassigned.
+- **`controllercountry`** — the country that currently has military boots on the ground. This changes every time a province is captured in combat.
+
+Use `getprovinceowner(province)` to read `ownercountry` and `getprovincecontroller(province)` to read `controllercountry`. Both functions fall back to `country` if the dedicated field is absent, preserving compatibility with older save data.
+
+## Terrain types
+
+Each province has a `terrain` field that acts as a movement cost multiplier. These values are defined in `terrainmovecostlookup` in `engine/movement.py`:
+
+| Terrain | Move cost multiplier |
+|---|---|
+| `plains` | 1.0 |
+| `urban` | 1.1 |
+| `forest` | 1.25 |
+| `desert` | 1.2 |
+| `hills` | 1.35 |
+| `swamp` | 1.5 |
+| `mountains` | 1.8 |
+
+A multiplier of `1.0` means standard movement speed. Higher values slow units proportionally, affecting both pathfinding cost and how many hops a unit can complete per turn.
+
+## SVG map files
+
+The engine loads two SVG files at startup:
+
+- **`states.svg`** — contains one `<path>` element per state. The `id` attribute of each path becomes the state's `id` field (e.g. `"Malaya"`).
+- **`provinces.svg`** — contains one `<path>` element per province. Province IDs follow the pattern `<StateName>_<number>` (e.g. `"Malaya_01"`). The engine derives the parent state ID by stripping the underscore suffix via `getparentstateidfromprovinceid`.
+
+Both files are parsed by `loadsvgshapes` in `engine/core.py`, which converts SVG path data into polygon point lists and bounding rects. The engine caches the parsed output in a `.ebee_super_optimization/` directory to avoid re-parsing on subsequent launches.
+
+Country-to-state ownership is loaded from `countries.json`. The `loadcountrydata` function reads this file and returns two lookups: one mapping state names to country names, and one mapping country names to their assigned colors.
+
+<Note>
+The `country` field on both province and state dicts is a compatibility alias for `controllercountry`. Code written before the owner/controller split used `country` directly. Both fields are kept in sync by `setprovincecontroller`, so reading either is safe, but new code should prefer `controllercountry` explicitly.
+</Note>
